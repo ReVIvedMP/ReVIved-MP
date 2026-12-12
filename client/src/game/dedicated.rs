@@ -99,7 +99,10 @@ pub fn publish(views: &[GhostView], camera: Option<&super::Camera>, interactive:
                 // A held (Frozen) sample still carries its last velocity; moving along it made a lost
                 // driver's car drive on, then warp back. Stand still instead.
                 let lost = v.kind == revived_net::SampleKind::Frozen;
-                let mut vehicle = v.state.vehicle;
+                // A vehicle at a place that isn't a number is left out, so the player is on foot: a
+                // car copy made there would be created nowhere, and every empty car other than ours
+                // would be deleted first to clear its spot.
+                let mut vehicle = v.state.vehicle.filter(|car| car.pos.iter().all(|c| c.is_finite()));
                 if lost {
                     if let Some(car) = vehicle.as_mut() {
                         car.vel = [0.0; 3];

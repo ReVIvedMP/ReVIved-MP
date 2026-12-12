@@ -226,7 +226,9 @@ impl Server {
         let Some(r) = pl.conn.receive(p) else { return out };
         pl.last_heard_us = now_us;
         match r.msg {
-            Message::State { state, .. } if r.newest => pl.state = Some((now_us, state)),
+            // Kept only when the player's position and their vehicle's are numbers inside the world
+            // (see `state_ok`); otherwise the last good state stays what everyone else gets.
+            Message::State { state, .. } if r.newest && state_ok(&state) => pl.state = Some((now_us, state)),
             Message::Ping { t0 } => {
                 let pong = pl.conn.build(Message::Pong { t0, t1: now_us });
                 out.push((pong, from));
@@ -833,11 +835,28 @@ impl Server {
     }
 }
 
-/// Trims, drops control characters and cuts to `MAX_NAME` bytes on a char boundary.
+/// Trims, drops control characters, soft hyphens, zero-width characters and bidi controls, and cuts
+/// to `MAX_NAME` bytes on a char boundary.
 fn clean_name(name: &str) -> String {
-    let mut s: String = name.trim().chars().filter(|c| !c.is_control()).collect();
+    let mut s: String = name.trim().chars().filter(|c| !c.is_control() && !matches!(*c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')).collect();
     while s.len() > MAX_NAME {
         s.pop();
     }
     s
+}
+
+/// Farthest a player's or a vehicle's position may be from the world's origin, on any axis, and
+/// still be kept and relayed.
+const WORLD_EDGE_M: f64 = 100_000.0;
+
+/// A state is kept and relayed only when the player's own position, and the position of the vehicle
+/// they are in, are numbers within [`WORLD_EDGE_M`]. One that isn't is dropped as a whole, since the
+/// other clients make their player and car copies wherever it says.
+fn state_ok(s: &PlayerState) -> bool {
+    in_world(s.pos) && s.vehicle.as_ref().is_none_or(|v| in_world(v.pos))
+}
+
+/// Finite, and no farther from the origin than [`WORLD_EDGE_M`] on any axis.
+fn in_world(p: [f64; 3]) -> bool {
+    p.iter().all(|c| c.is_finite() && c.abs() <= WORLD_EDGE_M)
 }
