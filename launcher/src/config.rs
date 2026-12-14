@@ -33,6 +33,8 @@ pub struct Settings {
     pub split: crate::split::SplitSettings,
     /// A139: Settings > Themes ("original", "slate", "daylight", "leonida-dusk", "warming").
     pub theme: String,
+    /// Settings > Language: a pack's code ("en", "zh-Hans"), or "auto" for the language Windows is in.
+    pub language: String,
     /// A139: starred servers, shown first on Servers.
     pub favourites: Vec<Recent>,
     /// A139: Quick Join's filters.
@@ -63,6 +65,7 @@ impl Default for Settings {
             hosting: HostSettings::default(),
             split: crate::split::SplitSettings::default(),
             theme: "original".into(),
+            language: crate::i18n::AUTO.into(),
             favourites: Vec::new(),
             quick: crate::servers::QuickFilter::default(),
             host_presets: Vec::new(),
