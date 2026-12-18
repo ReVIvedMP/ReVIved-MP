@@ -84,22 +84,22 @@ measured, and what the project reached each day: [docs/ACHIEVEMENTS.md](docs/ACH
 ## A look around
 
 <p align="center">
-  <img src="docs/branding/screenshots/servers.png" alt="ReVIvedMP Launcher, Servers page" width="92%">
+  <img src="docs/branding/screenshots/launcher4-servers.png" alt="ReVIvedMP Launcher 4.1.25: the server list with players, region and version, and a picked server's banner and details" width="92%">
 </p>
-<p align="center"><sub><b>Servers</b>: every server with its players, ping and uptime; pick one, see who's on it, press <b>JOIN</b></sub></p>
+<p align="center"><sub><b>Servers</b>: every server with its players, region and version; pick one to see its banner, rules and who's on it</sub></p>
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/branding/screenshots/host.png" alt="Host page"><br><sub><b>Host</b>: name, description, tags and player limit, a preview of your listing, then start the server</sub></td>
-    <td width="50%" align="center"><img src="docs/branding/screenshots/quick.png" alt="Quick Join page"><br><sub><b>Quick Join</b>: say how close and how busy, get the best matches</sub></td>
+    <td width="50%" align="center"><img src="docs/branding/screenshots/launcher4-host.png" alt="Launcher Host page: server listing with a live preview, accent colours, name and tagline; Start server"><br><sub><b>Host</b>: name, tagline, colours, icon and banner with a live preview, then Start server</sub></td>
+    <td width="50%" align="center"><img src="docs/branding/screenshots/launcher4-themes.png" alt="Launcher Settings, Themes: ReVIved, Violet, Slate, Daylight, Leonida dusk, Warming"><br><sub><b>Themes</b>: six built in, or copy one and edit its colours</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/branding/screenshots/update.png" alt="Update page"><br><sub><b>Update</b>: new builds from GitHub releases, checked by SHA-256, roll back any time</sub></td>
-    <td width="50%" align="center"><img src="docs/branding/screenshots/settings.png" alt="Settings page"><br><sub><b>Settings</b>: themes, your game folder, your name, updates</sub></td>
+    <td width="50%" align="center"><img src="docs/branding/screenshots/launcher4-keybinds.png" alt="Launcher Settings, Keybinds: voice chat F3, chat T, player list Z, mod menu F8"><br><sub><b>Keybinds</b>: every key ReVIvedMP adds, and the keys servers' scripts use</sub></td>
+    <td width="50%" align="center"><img src="docs/branding/screenshots/launcher4-info.png" alt="Launcher Info page: links, the team, credits, and Make a crash log"><br><sub><b>Info</b>: links, the team, credits, and a crash log in one click</sub></td>
   </tr>
 </table>
 
-<sub>Launcher screens with made-up sample servers and names. The launcher has had a new look since 4.1.16.</sub>
+<sub>Launcher 4.1.25 (coming in the next release) with made-up sample servers and names.</sub>
 
 ## What's new
 
