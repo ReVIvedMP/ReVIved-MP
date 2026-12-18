@@ -1766,10 +1766,11 @@ impl App {
                 update::download(&asset.url, &dl)?;
                 let _ = tx.send(Step::At(1));
                 let sum = update::sha256_file(&dl).map_err(|e| e.to_string())?;
-                if let Some(want) = &asset.sha256 {
-                    if *want != sum {
-                        return Err(format!("the download's SHA-256 ({}) doesn't match GitHub's ({}): not installed", &sum[..12], &want[..want.len().min(12)]));
-                    }
+                let Some(want) = &asset.sha256 else {
+                    return Err("GitHub gives no checksum for that file: not installed".into());
+                };
+                if *want != sum {
+                    return Err(format!("the download's SHA-256 ({}) doesn't match GitHub's ({}): not installed", &sum[..12], &want[..want.len().min(12)]));
                 }
                 let u = update::unpack(&dl)?;
                 let mod_files = u.verified(update::is_mod_file)?;
