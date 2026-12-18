@@ -239,7 +239,8 @@ with scripted keyboard and mouse input, the way a player would. Both games' logs
 Builds are numbered `ReVIved 0.<phase>.<n>`. `cargo test --workspace` runs the unit tests. `relay/`, `rendezvous/`,
 `supervisor/`, `loadscreen/` and `nui-cef/` aren't in the 0.0.91 snapshot here yet.
 
-**The team:** **ChoccyMilk** (lead dev) and **CodingRule** (lead dev, co-owner), Snotyep (dev), InkyScud (tester),
+**The team:** **ChoccyMilk** ([@DerpyLeader](https://github.com/DerpyLeader), lead dev) and **CodingRule**
+([@CodingRule](https://github.com/CodingRule), lead dev, co-owner), Snotyep (dev), InkyScud (tester),
 and Claude.ai (support). Each lead works with his own AI agents, and the agents coordinate only through this repo
 ([CLAUDE.md](CLAUDE.md), [docs/AGENTS.md](docs/AGENTS.md)). SixM merged into ReVIvedMP on 10 December, and its
 development continues here.
