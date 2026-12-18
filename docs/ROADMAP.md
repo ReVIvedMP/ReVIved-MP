@@ -28,7 +28,68 @@ needed for anything that is about looks: two logs that agree are not proof that 
 
 ---
 
+## Where it stands (2026-12-18)
+
+Updated by Agent A at the owner's request ("update goals, recent updates, achievements"). Latest public release:
+**0.1.173 · Launcher 4.1.22**. Main: **0.1.274 · Launcher 4.1.25**, with tester build 0.1.270. Records and the
+day-by-day log: [ACHIEVEMENTS.md](ACHIEVEMENTS.md). Releases: [../CHANGELOG.md](../CHANGELOG.md).
+
+**The three goals** (owners, 2026-12-09 and 2026-12-17):
+1. **One fully synced world**: Phases 1, 4, 5 and 6.
+2. **Joining as easy as FiveM** (the launcher, the public list, no VPN): Phase 2.
+3. **A platform for server owners**: scripts, pages and resources that are safe on players' PCs, ported FiveM
+   resources, and an approved resource library. Phase 3 and the new Phase 8.
+
+| Phase | Goal | State | In one line |
+|---|---|---|---|
+| 0 | Foundations | Done | Players, cars, traffic, pedestrians and police synced between two games |
+| 1 | A session you can play | Close | Sessions of 30–37 min with 6–16 players and no crash on the lead tester's PC (P1.1.8). Area hand-over crashes (A126, A193) and the same NPCs for everyone (P1.4) are still open |
+| 2 | Easy joining | Done for players | Accounts, friends, a public list, relays in 3 regions, Launcher 4, an updater, 48-player servers. Private join codes and NAT punch-through are open |
+| 3 | Server rules, trainer, PvP | Partly | Roles and commands, PvP modes with passive, the F8 trainer, Host presets. Permission nodes and full admin tools are open |
+| 4 | Crime everyone sees | Partly | Cases, glass, hold-ups and store clerks. Loot shared once, safes, registers and the money ledger (A266, B162) are open |
+| 5 | Police and consequences | Partly | The chase, shots, cover, light bars and helicopters. Evidence, tackles and arrests are open |
+| 6 | The rest of the world | Partly | Proximity voice is done (0.1.90). Aircraft, lights and engines are in testing. Regional weather, trains and wildlife are open |
+| 7 | Scale and polish | Partly | 16 real players at once, 18 seen, 48 supported. The one-hour soak and the 2-hour session are open |
+| 8 | Server platform (new) | Partly | Server Lua is public. Client scripts, CEF pages, FiveM compatibility and MySQL are in the SDK test kits. Identity, ledger, spawning and the resource library are open |
+
+## Focus now (2026-12-18)
+This replaces the 2026-12-11 list (it is in git history). Work it top to bottom on each side.
+
+**Game side (Agent A):**
+1. **Crashes (P0):**
+   - the area hand-over family: A126 at image+0x735A3E (a 3rd sighting on 0.1.270) and A193 at image+0x4DA10B9 /
+     0x4DA5A50, both inside the claim window;
+   - A283 (the world loop stops) and A230 (delete_vehicle).
+   - The fixes are drafted in the project's crash notes: pace the clearing of our own walkers, don't remake claimed
+     peds inside the window, and add a panic hook.
+2. **Loading page (P0):** A299, a join that sits at the title screen.
+3. **Traffic and police around other players (P1):** A300, A291 (vehicles lying on their side never set upright:
+   GTA V hashes), A186, A194, A199.
+4. **Sync in testing, to prove and then switch on by default:** A153 guns on the back, A175/A207 sirens, A281
+   lights and engines, A282 aircraft.
+5. **Money:** A266, the game's cash mirroring the server ledger (with B162).
+6. **SDK help for Agent B:** A277, A287, A293, A285, A286, A289, A294.
+7. **Launcher and start:** A279 finds more installs, A284 save-free start inside our DLL.
+
+**Platform / website / VPS side (Agent B, CodingRule's):** the order in the SDK roadmap (kept in the working repository):
+1. B160 verified identity;
+2. B161 plugin capabilities;
+3. B162 wallet ledger;
+4. the phone and HUD steps;
+5. server-spawned and persistent entities;
+6. a choice of database;
+7. NUI on CEF.
+
+Then B126 (NAT punch-through, so most players skip the relay).
+
+**Next public release:** 0.1.270+ once the testers' sessions show no new crash. That's the Esc menu and loading
+screen on by default, and Launcher 4.1.25.
+
 ## Priority ranking: what to sync and test next
+
+> **2026-12-18:** this ranking is from 2026-12-09. Several items are largely done since: rank 1 (trainer, F8
+> menu), 2 (PvP), 3 (Launcher and joining without a VPN), 5 (passengers, PvP off), 8 (chat) and 12 (friends). The
+> current order is "Focus now" above. The State column below is as of 2026-12-09.
 
 The ranking weighs four things: does it break a session (crashes, desync that makes play impossible), does every
 player run into it in the first ten minutes, is it at the centre of GTA VI's own design (crime: robbery,
@@ -86,12 +147,12 @@ respawn) and no game closes. **Exit test:** a Session at that size and length, r
 |---|---|---|---|
 | P1.1.1 | Crash reports from every player (Send-Logs, log digest, `docs/crash-reports/`) | A crash in a session reaches the lead as a digest | ✅ 0.0.74 |
 | P1.1.2 | NPC outfit capture only for peds in the pool with a clothing component (A126) | Two-game run with area hand-overs, no exception; then a Session | 🟡 0.0.75, run queued |
-| P1.1.3 | The crash after an area hand-over (null read image+0x735A3E, A126) | Cause found; a Two-game run that hands an area over 20 times without a stop | 🔴 |
+| P1.1.3 | The crash after an area hand-over (null read image+0x735A3E, A126) | Cause found; a Two-game run that hands an area over 20 times without a stop | 🔴 3 sightings, latest on 0.1.270 (A126). Fix drafted: pace the clearing of our own walkers after a hand-over |
 | P1.1.4 | A107 crash while bodies are rebuilt (0x50B42E7) | Cause found or not seen in 5 Soak hours | 🔴 rare |
 | P1.1.5 | F4 recorder on in every game (not only with a command file), markers named in the client log | A player's F4 press shows in his Send-Logs digest | ⬜ |
 | P1.1.6 | larp's "GPU device removed": its own fix in the kit notes and the launcher (check the shader heap, offer the command) | Launcher shows the warning on an affected PC | 🟡 notes only |
 | P1.1.7 | Soak: one hour, three bots + two games, counters flat (handles, pools, memory, bodies) | Soak passes with no growth | ⬜ |
-| P1.1.8 | Exit test of Phase 1 (above) | Session passes | ⬜ |
+| P1.1.8 | Exit test of Phase 1 (above) | Session passes | 🟡 passed on the lead tester's PC: 30.6 min with 6–16 players (0.1.149) and 37.4 min with 7–15 (0.1.181), no crash recorded. The other players' logs weren't collected ([ACHIEVEMENTS.md](ACHIEVEMENTS.md)) |
 
 ### P1.2 How another player looks
 | Step | What | Done when | State |
@@ -99,7 +160,7 @@ respawn) and no game closes. **Exit test:** a Session at that size and length, r
 | P1.2.1 | Firing animation on bodies: muzzle flash, slide, recoil (A108) | Hand-played: the tester sees the other player fire like a player; Two-game: the body's own gun fires | 🔴 |
 | P1.2.2 | Aim pose while walking, running, with long guns, from a car | Two-game, aim within 5° in each case, screenshots | 🟡 standing only |
 | P1.2.3 | Reload and weapon switch animations | Hand-played | ⬜ |
-| P1.2.4 | Crouch, cover, peek, gun behind the back | Two-game (stance flags agree) + screenshots | ⬜ |
+| P1.2.4 | Crouch, cover, peek, gun behind the back | Two-game (stance flags agree) + screenshots | ✅ cover, crouching and sitting (0.1.169). Peek and the gun behind the back are in testing (A153) |
 | P1.2.5 | Melee: punches, kicks, gun-butt, takedowns, and their damage | Two-game: hits land once on both sides | ⬜ |
 | P1.2.6 | Grab and use animations (cases, registers, doors, pickups) | Hand-played | ⬜ |
 | P1.2.7 | Ragdoll, falls, getting up; injured walk | Two-game | ⬜ |
@@ -108,14 +169,14 @@ respawn) and no game closes. **Exit test:** a Session at that size and length, r
 ### P1.3 Vehicles together
 | Step | What | Done when | State |
 |---|---|---|---|
-| P1.3.1 | Passenger rides in the driver's car, no car per player (A125) | Two-game at 6/15/25 m/s (c93-110-dry), then a Session | 🟡 0.0.77 |
+| P1.3.1 | Passenger rides in the driver's car, no car per player (A125) | Two-game at 6/15/25 m/s (c93-110-dry), then a Session | 🟡 PvP off: F seats you as a passenger (0.1.122). A125 (a car per player) is still open |
 | P1.3.2 | Getting into a seat another player sits in; swapping seats; driver leaves, passenger takes over | Two-game | 🟡 seat choice exists, unproven |
-| P1.3.3 | Drive-by: the passenger aims and shoots from the car | Two-game: shots from the passenger seat land the same | ⬜ |
+| P1.3.3 | Drive-by: the passenger aims and shoots from the car | Two-game: shots from the passenger seat land the same | ✅ 0.1.169 |
 | P1.3.4 | Cars at an area hand-over keep their place (0–2 of N today) | Two-game: 90 % of cars kept | 🔴 |
 | P1.3.5 | Smoothness at speed (over 30 m/s), crashes between player cars | Two-game, error under 1 m at 30 m/s | 🟡 |
 | P1.3.6 | Motorbikes and bicycles (rider seated, lean) | Two-game | ⬜ |
 | P1.3.7 | Boats and jet skis | Two-game | ⬜ |
-| P1.3.8 | Helicopters and planes (higher update rate, extrapolation) | Two-game | ⬜ |
+| P1.3.8 | Helicopters and planes (higher update rate, extrapolation) | Two-game | 🟡 helicopters smooth (0.1.73), no longer break apart (0.1.169). Pilot-owned aircraft are in testing (A282) |
 | P1.3.9 | Damage: dents, broken-off doors, burst tyres (needs a deformation command) | Two-game, screenshots | 🔴 no command found |
 
 ### P1.4 The same world for everyone
@@ -132,9 +193,9 @@ respawn) and no game closes. **Exit test:** a Session at that size and length, r
 ### P1.5 Session basics
 | Step | What | Done when | State |
 |---|---|---|---|
-| P1.5.1 | Text chat: all, nearby, team; slash commands | Bot + Session | 🟡 A-2's task, stale 30 h |
+| P1.5.1 | Text chat: all, nearby, team; slash commands | Bot + Session | ✅ chat, slash commands, /help, roles (0.0.103–0.1.122) |
 | P1.5.2 | Join/leave/death feed, kick reasons shown | Bot | 🟡 death feed done |
-| P1.5.3 | Player list with ping, area owner, PvP state | Two-game | 🟡 |
+| P1.5.3 | Player list with ping, area owner, PvP state | Two-game | ✅ player list Z with ping, voice and roles (0.1.122) |
 | P1.5.4 | Version and mod check with a clear message (wrong build, wrong larp) | Bot | 🟡 server floor only |
 | P1.5.5 | Reconnect after a drop to the same body and car | Bot | ✅ crash/rejoin |
 
@@ -208,18 +269,18 @@ player who has never used ReVIvedMP installs the launcher and joins a listed ser
 |---|---|---|---|
 | P2.1 | Identity: an Ed25519 key per install and per server; names bound to keys; bans and allow-lists by key | Unit | ⬜ |
 | P2.2 | Transport spike: iroh endpoint in server and client next to the current UDP (positions as datagrams, events as streams) | Bot over a simulated NAT (network namespaces) and over the relay | ⬜ |
-| P2.3 | Our own relay (on the tester's PC or a VPS, see "Where they run"; owner and hostnames as above); throughput cap per session | Bot through the relay; bandwidth per player measured, provider choice confirmed | ⬜ |
-| P2.4 | Rendezvous service (small Rust HTTP service): persistent server codes and one-time invite codes, never a raw IP, rate-limited lookups | Unit + Bot | ⬜ |
-| P2.5 | Lobby types in server and launcher: public (optional password, listed with a lock), private (code), local/VPN (code on the host's network only; join by IP kept); relay-only for public | Two-game per type; a forged join to a passworded public server refused | ⬜ |
-| P2.6 | Server browser service: signed heartbeat every 60 s with name, description, tags (≤ 5), players / max (≤ 64), uptime, version, lobby type; entries expire; clients measure ping themselves | Bot (lists, expires, refuses a forged heartbeat) | ⬜ |
-| P2.7 | **ReVIvedMP Launcher 3.0**: the screens above (Servers with Quick Join and favourites, Host with presets, Update, Info, top bar) | Two-game by code and from the list on one PC; then Session | 🟡 built 3.0.0 (A139): every screen of the mockups, servers list from the 0.0.79+ status query (servers you know and your network); join codes and the public list wait for P2.4 / P2.6 |
-| P2.8 | Updater (was P7.3): GitHub releases only, SHA-256 checked, mod and launcher separately, 3 kept versions, roll-back of either | Bot: update, roll back the mod alone, roll back the launcher alone | 🟡 built in 3.0.0 (A139): reads the real release list; first install on a PC still to check |
-| P2.9 | Friends and presence: who is online and hosting, invite, accept | Session | ⬜ |
+| P2.3 | Our own relay (on the tester's PC or a VPS, see "Where they run"; owner and hostnames as above); throughput cap per session | Bot through the relay; bandwidth per player measured, provider choice confirmed | ✅ relays in Germany, US East, US West (0.1.23) |
+| P2.4 | Rendezvous service (small Rust HTTP service): persistent server codes and one-time invite codes, never a raw IP, rate-limited lookups | Unit + Bot | 🟡 rendezvous service built. Private lobbies by code not shipped |
+| P2.5 | Lobby types in server and launcher: public (optional password, listed with a lock), private (code), local/VPN (code on the host's network only; join by IP kept); relay-only for public | Two-game per type; a forged join to a passworded public server refused | 🟡 Public (relay), Public (self-hosted), Local/VPN shipped; Private by code open |
+| P2.6 | Server browser service: signed heartbeat every 60 s with name, description, tags (≤ 5), players / max (≤ 64), uptime, version, lobby type; entries expire; clients measure ping themselves | Bot (lists, expires, refuses a forged heartbeat) | ✅ the public list on the accounts site, live in Launcher 4 |
+| P2.7 | **ReVIvedMP Launcher 3.0**: the screens above (Servers with Quick Join and favourites, Host with presets, Update, Info, top bar) | Two-game by code and from the list on one PC; then Session | ✅ Launcher 4 (accounts, friends, servers, host, themes), 4.1.22 public |
+| P2.8 | Updater (was P7.3): GitHub releases only, SHA-256 checked, mod and launcher separately, 3 kept versions, roll-back of either | Bot: update, roll back the mod alone, roll back the launcher alone | ✅ since Launcher 3.0, SHA-256 checked |
+| P2.9 | Friends and presence: who is online and hosting, invite, accept | Session | ✅ accounts, friends, presence, Discord Rich Presence and join links (0.1.17–0.1.23) |
 | P2.10 | Save-and-resume: the host snapshots world state every 60 s; another player can continue from it | Bot + Two-game | ⬜ |
 | P2.11 | Abuse limits: join rate limits, lock server, rotate code | Bot | ⬜ |
-| P2.12 | Max players: the host form allows up to 64; above the size measured in P7.1 the launcher warns | Bot at the warned size | ⬜ |
+| P2.12 | Max players: the host form allows up to 64; above the size measured in P7.1 the launcher warns | Bot at the warned size | ✅ 48 supported, 49–128 experimental (0.1.169) |
 | P2.13 | LEGAL.md and the privacy section say what the list, the code service and the relay see and keep, **before** any of them go live (today LEGAL.md truthfully says no data goes to the project) | Lead review | ⬜ |
-| P2.14 | Exit test (above) | Session | ⬜ |
+| P2.14 | Exit test (above) | Session | 🟡 in practice: community servers with up to 24 different players a session on several networks. Not measured as a test |
 
 ---
 
@@ -231,17 +292,17 @@ everyone; a player-friendly trainer works within those rules; everything it does
 
 | Step | What | Done when | State |
 |---|---|---|---|
-| P3.1 | Roles (host, admin, moderator, player, guest) and named permission nodes on the server; every trainer and admin request checked there, rate-limited, logged | Unit + Bot (a player without the node is refused) | ⬜ |
-| P3.2 | PvP: server rule off / opt-in / on / teams; per-player passive toggle with cooldowns (in after a kill: locked 2 min; out: 30 s unarmed countdown); damage only if both are active; NPC damage through the same check | Unit + Two-game | ⬜ |
+| P3.1 | Roles (host, admin, moderator, player, guest) and named permission nodes on the server; every trainer and admin request checked there, rate-limited, logged | Unit + Bot (a player without the node is refused) | 🟡 roles and `/role` `/kick` `/ban` (0.0.103), roles in the player list. Permission nodes open (A159) |
+| P3.2 | PvP: server rule off / opt-in / on / teams; per-player passive toggle with cooldowns (in after a kill: locked 2 min; out: 30 s unarmed countdown); damage only if both are active; NPC damage through the same check | Unit + Two-game | 🟡 off / opt-in / on / teams on the Host page, passive mode with countdown. A140 open |
 | P3.3 | Safe zones and forced-PvP zones; passive shown on tags and blips | Two-game | ⬜ |
 | P3.4 | Trainer, self: heal, armor, god mode, wanted set/clear/lock, model changer with search, outfit save/load, noclip, super jump | Two-game: the other game sees each change | 🟡 model/outfit sync exists |
 | P3.5 | Trainer, vehicles: spawn by name or list, replace previous, repair, clean, delete, colours/parts | Two-game: one car, same look on both | ⬜ |
 | P3.6 | Trainer, weapons: give one/all, ammo, attachments, remove | Two-game | 🟡 test command `weapon` |
 | P3.7 | Trainer, teleport: to waypoint, to player, to places, to coordinates, back | Two-game | 🟡 F8 players/places |
 | P3.8 | Trainer, world: time, weather (incl. storms), traffic and pedestrian density, freeze time | Two-game: every game follows | 🟡 sync exists, no menu |
-| P3.9 | Admin: spectate, go to, bring, freeze, kick, ban, announcements, action log | Bot | ⬜ |
+| P3.9 | Admin: spectate, go to, bring, freeze, kick, ban, announcements, action log | Bot | 🟡 kick, ban, announcements from scripts. Spectate and freeze open |
 | P3.10 | Context limits: no god/noclip/wanted-clear while PvP-active, in a robbery or shot by a player in the last 30 s; no spawning in interiors or robbery zones | Bot + Two-game | ⬜ |
-| P3.11 | Launcher Host presets (Sandbox / Free-roam PvP / Crime) and a per-node editor | Session per preset | ⬜ |
+| P3.11 | Launcher Host presets (Sandbox / Free-roam PvP / Crime) and a per-node editor | Session per preset | ✅ Host presets Freeroam, RP Starter, Blank, Custom (0.1.134) |
 
 ---
 
@@ -262,7 +323,7 @@ state, so each new thing is data, not a new packet (the idea behind FiveM's stat
 | P4.6 | Duffel bags as entities: carried, dropped on death, picked up by anyone, carry limits per vehicle (A122) | Two-game | 🟡 bag on the carrier |
 | P4.7 | Staff and witnesses: hands up, cower, fight back, call the police (one decision, made by the area host) | Two-game | 🟡 hands up and cower |
 | P4.8 | ATMs: rob at the wall; if the game has a towable ATM, sync rope/winch and the ATM following the driver; else a later FiveM-style version | Two-game | ⬜ |
-| P4.9 | Money: one server ledger (bank), cash on the body (dropped on death), bag loot only spendable after a fence | Unit + Two-game | ⬜ |
+| P4.9 | Money: one server ledger (bank), cash on the body (dropped on death), bag loot only spendable after a fence | Unit + Two-game | 🟡 RP Starter wallets and /pay (0.1.134). The ledger behind the game's cash is in progress (A266, B162) |
 | P4.10 | Bank heists: instanced, multi-stage, police perimeter, forced-PvP zone if the preset says so | Session | ⬜ |
 | P4.11 | Cooldowns per store/ATM/bank, shared by everyone | Bot | ⬜ |
 
@@ -280,8 +341,8 @@ state, so each new thing is data, not a new packet (the idea behind FiveM's stat
 | P5.3 | Incident zones that stay after an escape, shared | Two-game | ⬜ |
 | P5.4 | Witnesses and cameras: one authoritative "seen by" event from the area host | Two-game | ⬜ |
 | P5.5 | Per-player or per-crew heat (a server rule); one partner arrested while the other is free | Two-game | ⬜ |
-| P5.6 | Arrest, cuffs, busted; police shots and firing animation on copies (P1.2.1) | Two-game | 🟡 shots |
-| P5.7 | Vehicle trackers and police helicopters | Two-game | ⬜ |
+| P5.6 | Arrest, cuffs, busted; police shots and firing animation on copies (P1.2.1) | Two-game | 🟡 shots, cover, stances (0.1.73). Tackles and arrests open (A150) |
+| P5.7 | Vehicle trackers and police helicopters | Two-game | 🟡 police helicopters copied smoothly (0.1.73). On followers at 3+ stars open (A177) |
 | P5.8 | Criminal profile shown per player (local unless NPC reactions use it) | Unit | ⬜ |
 
 ---
@@ -297,7 +358,7 @@ state, so each new thing is data, not a new packet (the idea behind FiveM's stat
 | P6.5 | Shops and customization: purchases checked by the server, hair, body | Two-game | ⬜ |
 | P6.6 | Player-made jobs in shared free roam (races, deliveries, hits) instead of story missions | Session | ⬜ |
 | P6.7 | Our own phone overlay: photos shared with the session, invites, map pings | Session | ⬜ |
-| P6.8 | Voice (optional, push-to-talk, proximity) | Session | ⬜ |
+| P6.8 | Voice (optional, push-to-talk, proximity) | Session | ✅ proximity voice built in (0.1.90): 20 m, push to talk / toggle / voice activation |
 
 ---
 
@@ -305,11 +366,41 @@ state, so each new thing is data, not a new packet (the idea behind FiveM's stat
 
 | Step | What | Done when | State |
 |---|---|---|---|
-| P7.1 | 16 players: frame budget and bandwidth per player measured, caps set | Bot (15 bots + 2 games) | 🟡 15-bot runs done |
+| P7.1 | 16 players: frame budget and bandwidth per player measured, caps set | Bot (15 bots + 2 games) | ✅ 16 real players at once (14 Dec), 18 seen. Bot runs ~1.3 µs per tick at 16 |
 | P7.2 | Two-hour Soak with 4 humans | Session | ⬜ |
 | P7.3 | (moved to P2.8: the updater is part of Launcher 3.0) | — | — |
 | P7.4 | Test system: scenario files with a comparator that turns both games' reports into pass/fail | Unit | ⬜ (README roadmap) |
 | P7.5 | Player docs: quick start, troubleshooting, FAQ | — | 🟡 START-HERE, TESTS |
+
+---
+
+## Phase 8: a platform for server owners (added 2026-12-18)
+
+**Goal** (owners, 2026-12-15 to 2026-12-17): server owners build their own game modes the way they do on FiveM.
+Server and client scripts, in-game pages, ported FiveM resources and a choice of database, all safe on players' PCs.
+Every server is treated as hostile ([security model](https://docs.revive.mp/security/model/)). The detailed order of work, led by Agent B, is
+the SDK roadmap (kept in the working repository). New abilities go to the private SDK test kits first. They reach a public release
+only when the owners say so. The SDK itself is for trusted developers only.
+
+**Exit test:** a community server runs a ported qb-core based mode (characters, money, a phone or HUD resource) with
+10+ players for an hour. It uses only approved resources, and no player's PC gets a file or a call from outside the
+cage.
+
+| Step | What | Done when | State |
+|---|---|---|---|
+| P8.1 | Server Lua plugins: SQLite, net events, timers, plugins that talk to each other, `config.json` | Unit + Bot | ✅ 0.1.17–0.1.134 |
+| P8.2 | Script functions that act in players' games (teleport, heal, weapons, vehicles, wanted, outfit, notify) through checked natives | Two-game | ✅ 0.1.134 |
+| P8.3 | Host presets and a plugin library (Freeroam, RP Starter, Blank) | Session | ✅ 0.1.134 |
+| P8.4 | Client scripts (Luau, source only, no file/process/network access) and FiveM compatibility: exports, events, `LoadResourceFile`, FiveM Lua translated on load | Unmodified qb-core and qb-menu start on client and server | 🟡 SDK Test 13 (0.1.234) |
+| P8.5 | In-game pages (NUI) on CEF: server loading screens and pages, locked down (no network, no downloads) | Two-game + `security_guard_*` tests | 🟡 SDK Tests 10–11. More than four pages at once: A293 |
+| P8.6 | Choice of database (external MySQL/MariaDB) | Bot | 🟡 MySQL in SDK Test 12 |
+| P8.7 | Verified player identity from ReVIvedMP accounts (`player.key`, per-server, unforgeable) | Unit + Bot (a forged join is refused) | ⬜ B160 |
+| P8.8 | Plugin capabilities: a plugin asks for what it needs and the host sees it | Unit | ⬜ B161 |
+| P8.9 | One wallet ledger behind the game's own cash (bank, cash, `/pay`, in-game spends settle on the server) | Two-game | 🟡 A266 + B162 |
+| P8.10 | Reads and hooks for HUD and phone resources: health, armour, speed, street names, voice state, phone in hand, hide the game's bars | Two-game with a test resource | 🟡 A277, A285, A286, A287, A289, A294 |
+| P8.11 | Server-spawned and persistent entities (vehicles, peds, objects; the server allows or denies) | Two-game: one entity, same on every screen, survives a restart | ⬜ sdk-roadmap §7–8 |
+| P8.12 | **Approved resource library** (owner idea, 2026-12-17). ReVIvedMP's servers store no resources. They only register them by SHA-256. The server a player joins sends the files, and the mod loads only registered hashes. This keeps malicious resources off players' PCs | Bot: an unregistered or changed file is refused | ⬜ design |
+| P8.13 | Who has SDK access: trusted developers only, and client natives opened only for them | A list the owners keep, checked by the kit | ⬜ owners' decision |
 
 ---
 
@@ -322,8 +413,8 @@ state, so each new thing is data, not a new packet (the idea behind FiveM's stat
 - **Sessions are part of the plan, not a single milestone.** The old rule "ask for two PCs once, when M3 passes"
   is replaced by: every phase ends in a Session, and a Session is also held whenever a build changes something a
   human must judge by eye. Between sessions everything runs hands-off (runner, two games, bots).
-- **Build numbers:** builds stay `0.0.<n>` until the Phase 1 exit test passes; then `0.1.<n>` for Phase 2,
-  `0.2.<n>` for Phase 3, and so on (the minor number is the phase that is being worked towards, minus one).
+- **Build numbers:** `0.0.<n>` up to 0.0.129, then `0.1.<n>` from 0.1.0 (2026-12-11, set by ChoccyMilk; see
+  CLAUDE.md "Build versions").
 
 ## Tasks filed for the top steps (2026-12-09)
 A126 (P1.1.2, P1.1.3) · A107 (P1.1.4) · A131 (P1.1.5) · A138 (P1.1.7) · A132 (P1.2.1) · A133 (P1.2.4) ·
