@@ -93,6 +93,7 @@ fn ping_color(ms: Option<u32>) -> Color32 {
 
 /// A small pill that toggles (the filter chips, the Quick Join limits).
 fn chip(ui: &mut Ui, on: bool, label: &str) -> egui::Response {
+    let label = i18n::t(label);
     let galley = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(14.0), INK());
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(galley.size().x + 26.0, 34.0), Sense::click());
     let p = ui.painter();
@@ -141,6 +142,7 @@ fn tile(ui: &mut Ui, label: &str, big: &str, small: &str, w: f32) {
 
 /// A compact filled button (36 px tall, no glow), like the mockups' Quick Join and Update now.
 fn pill_button(ui: &mut Ui, label: &str, primary: bool) -> egui::Response {
+    let label = i18n::t(label);
     let galley = ui.painter().layout_no_wrap(label.to_string(), FontId::new(14.5, semibold()), INK());
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(galley.size().x + 32.0, 36.0), Sense::click());
     let p = ui.painter();
@@ -173,13 +175,18 @@ fn panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 fn kicker(ui: &mut Ui, s: &str) {
-    ui.label(RichText::new(s.to_uppercase()).size(12.5).color(ACCENT_TEXT()).family(semibold()));
+    ui.label(RichText::new(i18n::t(s).to_uppercase()).size(12.5).color(ACCENT_TEXT()).family(semibold()));
+}
+
+/// A pack's name as its own speakers write it ("中文（简体）"), or its code when the pack is gone.
+fn language_name(code: &str) -> String {
+    i18n::packs().get(code).map(|p| if p.name.is_empty() { p.language.clone() } else { p.name.clone() }).unwrap_or_else(|| code.to_string())
 }
 
 fn ago(t: Option<Instant>) -> String {
     match t {
-        Some(t) => format!("{} s ago", t.elapsed().as_secs()),
-        None => "not yet".into(),
+        Some(t) => i18n::t_args("{n} s ago", &[("n", &t.elapsed().as_secs().to_string())]),
+        None => i18n::t("not yet").into_owned(),
     }
 }
 
@@ -239,7 +246,7 @@ impl App {
                     || (page == Page::Settings && self.page == Page::Larp)
                     || (page == Page::About && self.page == Page::Update);
                 let galley =
-                    ui.painter().layout_no_wrap(page.label().to_string(), FontId::new(16.0, if on { semibold() } else { FontFamily::Proportional }), INK());
+                    ui.painter().layout_no_wrap(i18n::t(&page.label()).into_owned(), FontId::new(16.0, if on { semibold() } else { FontFamily::Proportional }), INK());
                 let (rect, resp) = ui.allocate_exact_size(egui::vec2(galley.size().x + 58.0, 44.0), Sense::click());
                 let p = ui.painter();
                 if on {
@@ -351,10 +358,10 @@ impl App {
         let req = self.request();
         match join::plan(&req) {
             Ok((plan, _)) if !self.s.split.on && self.live.is_none() => {
-                self.notes = vec![(GOOD(), format!("Joining {name}..."))];
+                self.notes = vec![(GOOD(), i18n::t_args("Joining {name}...", &[("name", &name)]))];
                 self.launch_join(&req, &plan);
             }
-            _ => self.notes = vec![(MUTED(), format!("To join {name}, finish the steps below, then press LAUNCH."))],
+            _ => self.notes = vec![(MUTED(), i18n::t_args("To join {name}, finish the steps below, then press LAUNCH.", &[("name", &name)]))],
         }
     }
 
@@ -448,9 +455,11 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.label(text("↓", 16.0, ACCENT_TEXT()));
                     let what = match (m, l) {
-                        (Some(m), Some(l)) => format!("ReVIved {m} and Launcher {l} are out"),
-                        (Some(m), None) => format!("ReVIved {m} is out"),
-                        (None, Some(l)) => format!("Launcher {l} is out"),
+                        (Some(m), Some(l)) => {
+                            i18n::t_args("ReVIved {mod} and Launcher {launcher} are out", &[("mod", m.as_str()), ("launcher", l.as_str())])
+                        }
+                        (Some(m), None) => i18n::t_args("ReVIved {mod} is out", &[("mod", m.as_str())]),
+                        (None, Some(l)) => i18n::t_args("Launcher {launcher} is out", &[("launcher", l.as_str())]),
                         (None, None) => String::new(),
                     };
                     ui.label(strong(what, 15.0, INK()));
@@ -475,13 +484,17 @@ impl App {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(strong("Servers", 34.0, INK()));
-                let refreshed =
-                    if self.servers.list.busy() { "asking the servers...".to_string() } else { format!("list refreshed {}", ago(self.servers.list.updated)) };
-                ui.label(text(
-                    format!("{up} session{} open · {players} player{} · {refreshed}", if up == 1 { "" } else { "s" }, if players == 1 { "" } else { "s" }),
-                    14.5,
-                    MUTED(),
-                ));
+                let refreshed = if self.servers.list.busy() {
+                    "asking the servers...".to_string()
+                } else {
+                    i18n::t_args("list refreshed {when}", &[("when", &ago(self.servers.list.updated))])
+                };
+                let sessions = i18n::t_args(
+                    if up == 1 { "{n} session open" } else { "{n} sessions open" },
+                    &[("n", &up.to_string())],
+                );
+                let people = i18n::t_args(if players == 1 { "{n} player" } else { "{n} players" }, &[("n", &players.to_string())]);
+                ui.label(text(format!("{sessions} · {people} · {refreshed}"), 14.5, MUTED()));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if button(ui, "Join").clicked() {
@@ -511,7 +524,7 @@ impl App {
         };
         ui.horizontal(|ui| {
             for (i, name) in ["All", "Favourites", "Recent", "On my network"].iter().enumerate() {
-                if chip(ui, self.servers.tab == i as u8, &format!("{name}  {}", counts[i])).clicked() {
+                if chip(ui, self.servers.tab == i as u8, &format!("{}  {}", i18n::t(name), counts[i])).clicked() {
                     self.servers.tab = i as u8;
                 }
             }
@@ -585,7 +598,7 @@ impl App {
                 ui.painter().text(
                     egui::pos2(x + if i == 1 { 4.0 } else { 0.0 }, hrect.center().y),
                     Align2::LEFT_CENTER,
-                    *h,
+                    i18n::t(h),
                     FontId::new(12.0, semibold()),
                     MUTED(),
                 );
@@ -665,7 +678,7 @@ impl App {
                         p.text(
                             egui::pos2(x + 4.0, cy + 11.0),
                             Align2::LEFT_CENTER,
-                            "not answering (offline, or older than 0.0.79)",
+                            i18n::t("not answering (offline, or older than 0.0.79)"),
                             FontId::proportional(12.5),
                             FAINT(),
                         );
@@ -685,11 +698,15 @@ impl App {
             }
             egui::Frame::NONE.inner_margin(Margin::symmetric(16, 12)).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    if button(ui, "⟳  Refresh").clicked() {
+                    if button(ui, &format!("⟳  {}", i18n::t("Refresh"))).clicked() {
                         *refresh = true;
                     }
                     ui.label(text(
-                        if self.servers.list.busy() { "asking the servers...".into() } else { format!("Updated {}", ago(self.servers.list.updated)) },
+                        if self.servers.list.busy() {
+                            i18n::t("asking the servers...").into_owned()
+                        } else {
+                            i18n::t_args("Updated {when}", &[("when", &ago(self.servers.list.updated))])
+                        },
                         14.0,
                         MUTED(),
                     ));
@@ -728,7 +745,8 @@ impl App {
         panel(ui, |ui| {
             kicker(ui, "Quick stats");
             ui.label(strong(&i.name, 22.0, INK()));
-            ui.label(text(format!("Hosted at {}:{} · {}", l.host, l.port, lobby::name(i.lobby)), 13.5, MUTED()));
+            let addr = format!("{}:{}", l.host, l.port);
+            ui.label(text(i18n::t_args("Hosted at {addr} · {lobby}", &[("addr", &addr), ("lobby", lobby::name(i.lobby))]), 13.5, MUTED()));
             if !i.description.is_empty() {
                 ui.add_space(6.0);
                 egui::Frame::NONE
@@ -749,7 +767,7 @@ impl App {
                     _ => String::new(),
                 };
                 tile(ui, "Ping", &l.ping_ms.map_or("?".into(), |p| format!("{p} ms")), &range, half);
-                tile(ui, "Players connected", &format!("{} / {}", i.players, i.max_players), &format!("peak {peak} today"), half);
+                tile(ui, "Players connected", &format!("{} / {}", i.players, i.max_players), &i18n::t_args("peak {n} today", &[("n", &peak.to_string())]), half);
             });
             ui.horizontal(|ui| {
                 tile(ui, "Server up for", &servers::uptime(i.uptime_s), "", half);
@@ -891,7 +909,7 @@ impl App {
                             ui.label(strong(&i.name, 17.0, INK()));
                             if k == 0 {
                                 egui::Frame::NONE.fill(NEON()).corner_radius(CornerRadius::same(10)).inner_margin(Margin::symmetric(8, 2)).show(ui, |ui| {
-                                    ui.label(RichText::new("BEST MATCH").size(11.5).family(semibold()).color(PAGE()));
+                                    ui.label(RichText::new(i18n::t("BEST MATCH")).size(11.5).family(semibold()).color(PAGE()));
                                 });
                             }
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1055,7 +1073,7 @@ impl App {
                         egui::TextEdit::multiline(&mut self.s.hosting.description)
                             .desired_rows(3)
                             .desired_width(f32::INFINITY)
-                            .hint_text("What players can expect"),
+                            .hint_text(i18n::t("What players can expect").into_owned()),
                     )
                     .changed()
                 {
@@ -1077,7 +1095,7 @@ impl App {
                         ui.horizontal_wrapped(|ui| {
                             let mut remove = None;
                             for (k, t) in tags.iter().enumerate() {
-                                if chip(ui, true, &format!("{t}  ×")).on_hover_text("Remove").clicked() {
+                                if chip(ui, true, &format!("{t}  ×")).on_hover_text(i18n::t("Remove").into_owned()).clicked() {
                                     remove = Some(k);
                                 }
                             }
@@ -1163,7 +1181,7 @@ impl App {
                         MUTED(),
                     );
                     let resp =
-                        if ready { resp } else { resp.on_hover_text("Needs the list and code services (Phase 2, P2.4 to P2.6), which aren't running yet.") };
+                        if ready { resp } else { resp.on_hover_text(i18n::t("Needs the list and code services (Phase 2, P2.4 to P2.6), which aren't running yet.").into_owned()) };
                     if resp.clicked() {
                         self.s.hosting.lobby = key.into();
                     }
@@ -1193,7 +1211,7 @@ impl App {
                                 let l = format!("{ip}  ·  {}", vpn.map(str::to_string).unwrap_or_else(|| name.clone()));
                                 ui.selectable_value(&mut self.s.hosting.bind, ip.to_string(), l);
                             }
-                            ui.selectable_value(&mut self.s.hosting.bind, "0.0.0.0".to_string(), "0.0.0.0  ·  every network on this PC");
+                            ui.selectable_value(&mut self.s.hosting.bind, "0.0.0.0".to_string(), i18n::t("0.0.0.0  ·  every network on this PC").into_owned());
                         });
                         let mut port = self.s.hosting.port.to_string();
                         if field(ui, &mut port, 90.0, "7777", false).changed() {
@@ -1242,7 +1260,7 @@ impl App {
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.add_enabled_ui(!running, |ui| {
-                        switch(ui, &mut self.s.hosting.splitscreen).on_hover_text("Splitscreen");
+                        switch(ui, &mut self.s.hosting.splitscreen).on_hover_text(i18n::t("Splitscreen").into_owned());
                     });
                 });
             });
@@ -1440,7 +1458,7 @@ impl App {
             ui.vertical(|ui| {
                 ui.set_width(210.0);
                 panel(ui, |ui| {
-                    for (k, label) in ["Themes", "Game (larp)", "You", "Updates"].iter().enumerate() {
+                    for (k, label) in ["Themes", "Game (larp)", "You", "Language", "Updates"].iter().enumerate() {
                         let on = self.servers.settings_tab == k as u8;
                         let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 38.0), Sense::click());
                         if on {
@@ -1451,7 +1469,7 @@ impl App {
                         ui.painter().text(
                             rect.left_center() + egui::vec2(12.0, 0.0),
                             Align2::LEFT_CENTER,
-                            *label,
+                            i18n::t(label),
                             FontId::new(15.0, if on { semibold() } else { FontFamily::Proportional }),
                             if on { INK() } else { SILVER() },
                         );
@@ -1467,7 +1485,8 @@ impl App {
                 match self.servers.settings_tab {
                     1 => self.larp_body(ui),
                     2 => self.you_body(ui),
-                    3 => self.update_settings(ui),
+                    3 => self.language_body(ui),
+                    4 => self.update_settings(ui),
                     _ => self.themes_body(ui),
                 }
             });
@@ -1492,6 +1511,42 @@ impl App {
                     },
                 );
             });
+        });
+    }
+
+    /// Settings > Language: the pack the window is drawn in, and where a translator drops a new one (i18n.rs).
+    fn language_body(&mut self, ui: &mut Ui) {
+        panel(ui, |ui| {
+            ui.label(strong("Language", 20.0, INK()));
+            ui.label(text("The language the launcher is drawn in. Auto follows Windows.", 13.5, MUTED()));
+            ui.add_space(6.0);
+            let system = language_name(&i18n::resolve(i18n::AUTO));
+            let auto_label = i18n::t_args("Auto (System: {name})", &[("name", &system)]);
+            let auto = self.s.language.is_empty() || self.s.language.eq_ignore_ascii_case(i18n::AUTO);
+            let selected = if auto { auto_label.clone() } else { language_name(&self.s.language) };
+            let mut picked: Option<String> = None;
+            row(ui, "Language", "Changes apply right away and are remembered next time.", |ui| {
+                egui::ComboBox::from_id_salt("language3").width(ui.available_width() - 8.0).selected_text(text(selected, 15.0, INK())).show_ui(
+                    ui,
+                    |ui| {
+                        if ui.selectable_label(auto, text(auto_label, 15.0, INK())).clicked() {
+                            picked = Some(i18n::AUTO.to_string());
+                        }
+                        for (code, name) in i18n::available() {
+                            if ui.selectable_label(!auto && self.s.language == code, text(name, 15.0, INK())).clicked() {
+                                picked = Some(code);
+                            }
+                        }
+                    },
+                );
+            });
+            if let Some(code) = picked {
+                self.s.language = code;
+                i18n::set(&self.s.language);
+                ui.ctx().request_repaint();
+            }
+            ui.add_space(8.0);
+            ui.label(text("Language packs are JSON files in locales\\ beside the launcher; drop one in to add a language.", 12.5, MUTED()));
         });
     }
 
@@ -1526,13 +1581,15 @@ impl App {
                     ui.label(strong("vedMP", 17.0, INK()));
                     ui.add_space(18.0);
                     for (i, page) in ["Servers", "Host", "Settings"].into_iter().enumerate() {
-                        let (r, _) = ui.allocate_exact_size(egui::vec2(page.len() as f32 * 7.5 + 22.0, 26.0), Sense::hover());
+                        let page = i18n::t(page).into_owned();
+                        let wide = ui.painter().layout_no_wrap(page.clone(), FontId::proportional(13.0), INK()).size().x + 22.0;
+                        let (r, _) = ui.allocate_exact_size(egui::vec2(wide, 26.0), Sense::hover());
                         if i == 0 {
                             ui.painter().rect_filled(r, CornerRadius::same(5), SELECTION());
                         }
                         ui.painter().text(r.center(), Align2::CENTER_CENTER, page, FontId::proportional(13.0), if i == 0 { INK() } else { SILVER() });
                     }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(text(format!("{players} players online"), 12.5, MUTED())));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(text(i18n::t_args("{players} players online", &[("players", &players.to_string())]), 12.5, MUTED())));
                 });
                 ui.add_space(8.0);
                 egui::Frame::NONE.fill(SELECTION()).stroke(Stroke::new(1.0, ACCENT())).corner_radius(CornerRadius::same(6)).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
@@ -1542,8 +1599,8 @@ impl App {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let (r, _) = ui.allocate_exact_size(egui::vec2(96.0, 24.0), Sense::hover());
                             ui.painter().rect_filled(r, CornerRadius::same(5), FILL());
-                            ui.painter().text(r.center(), Align2::CENTER_CENTER, "Update now", FontId::new(12.5, semibold()), Color32::WHITE);
-                            ui.label(RichText::new("What's new").size(12.5).color(ACCENT_TEXT()).underline());
+                            ui.painter().text(r.center(), Align2::CENTER_CENTER, i18n::t("Update now"), FontId::new(12.5, semibold()), Color32::WHITE);
+                            ui.label(RichText::new(i18n::t("What's new")).size(12.5).color(ACCENT_TEXT()).underline());
                         });
                     });
                 });
@@ -1780,7 +1837,7 @@ impl App {
                 }
                 let _ = tx.send(Step::At(3));
                 update::install_mod(&home, &mod_files).map_err(|e| e.to_string())?;
-                let mut said = format!("Installed ReVIved {}.", update::version_text(r.mod_version().unwrap_or_default()));
+                let mut said = i18n::t_args("Installed ReVIved {version}.", &[("version", &update::version_text(r.mod_version().unwrap_or_default()))]);
                 if new_launcher {
                     if let (Some(exe), Ok(l)) = (&exe, u.verified(update::is_launcher_file)) {
                         let _ = tx.send(Step::At(4));
@@ -1794,7 +1851,7 @@ impl App {
                         }
                         let script = update::stage_launcher(exe, l[0].1).map_err(|e| e.to_string())?;
                         let _ = tx.send(Step::Swap(script));
-                        said.push_str(" The new launcher takes over when you press Restart.");
+                        said.push_str(&format!(" {}", i18n::t("The new launcher takes over when you press Restart.")));
                     }
                 }
                 Ok(said)
@@ -1855,15 +1912,15 @@ impl App {
                     let ours = self.mod_version();
                     egui::Grid::new("versions").num_columns(3).min_col_width(140.0).spacing([30.0, 12.0]).show(ui, |ui| {
                         ui.label("");
-                        ui.label(RichText::new("INSTALLED").size(12.0).color(MUTED()).family(semibold()));
-                        ui.label(RichText::new("LATEST").size(12.0).color(MUTED()).family(semibold()));
+                        ui.label(RichText::new(i18n::t("INSTALLED")).size(12.0).color(MUTED()).family(semibold()));
+                        ui.label(RichText::new(i18n::t("LATEST")).size(12.0).color(MUTED()).family(semibold()));
                         ui.end_row();
                         let new = |ui: &mut Ui, have: Option<[u16; 3]>, got: Option<[u16; 3]>| {
                             ui.horizontal(|ui| match got {
                                 Some(g) => {
                                     ui.label(strong(update::version_text(g), 15.0, INK()));
                                     if have.is_some_and(|h| g > h) {
-                                        ui.label(RichText::new("NEW").size(11.5).family(semibold()).color(ACCENT_TEXT()));
+                                        ui.label(RichText::new(i18n::t("NEW")).size(11.5).family(semibold()).color(ACCENT_TEXT()));
                                     }
                                 }
                                 None => {
@@ -1907,11 +1964,11 @@ impl App {
                         let step = self.servers.up.step;
                         ui.horizontal(|ui| {
                             let title = if step == 5 {
-                                format!("Installed {}", self.servers.up.what)
+                                i18n::t_args("Installed {what}", &[("what", &self.servers.up.what)])
                             } else if self.servers.up.job.is_some() {
-                                format!("Installing {}", self.servers.up.what)
+                                i18n::t_args("Installing {what}", &[("what", &self.servers.up.what)])
                             } else {
-                                "Update".to_string()
+                                i18n::t("Update").into_owned()
                             };
                             ui.label(strong(title, 17.0, INK()));
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(text(format!("{}%", step.min(5) * 20), 14.0, SILVER())));

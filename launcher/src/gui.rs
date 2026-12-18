@@ -5,7 +5,7 @@ use eframe::egui::{
     self, text::LayoutJob, Align, Align2, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Layout, Margin, RichText, Sense, Stroke,
     StrokeKind, TextFormat, TextureHandle, Ui,
 };
-use revived_launcher::{config, config::Settings, host, join, larp, larp::Console, saves, sessions, split};
+use revived_launcher::{config, config::Settings, host, i18n, join, larp, larp::Console, saves, sessions, split};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -113,6 +113,32 @@ fn setup(ctx: &egui::Context) -> bool {
     fonts.families.insert(bold(), bold_list);
     let icon_list = with(glyphs.then_some("glyphs"), &fonts.families[&FontFamily::Proportional].clone());
     fonts.families.insert(icons(), icon_list);
+    // CJK (a language pack's Chinese, Japanese or Korean): DengXian, else SimHei, else the preview builds' Noto.
+    // Last in every family, so letters keep Segoe UI's shapes and only the glyphs it lacks come from here.
+    let mut cjk = false;
+    for f in ["Deng.ttf", "simhei.ttf", "simsun.ttf"] {
+        if let Ok(bytes) = std::fs::read(dir.join(f)) {
+            fonts.font_data.insert("cjk".into(), Arc::new(FontData::from_owned(bytes)));
+            cjk = true;
+            break;
+        }
+    }
+    if !cjk {
+        for f in ["/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.otf", "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.otf"] {
+            if let Ok(bytes) = std::fs::read(f) {
+                fonts.font_data.insert("cjk".into(), Arc::new(FontData::from_owned(bytes)));
+                cjk = true;
+                break;
+            }
+        }
+    }
+    if cjk {
+        for family in [FontFamily::Proportional, FontFamily::Monospace, semibold(), bold(), icons()] {
+            if let Some(list) = fonts.families.get_mut(&family) {
+                list.push("cjk".into());
+            }
+        }
+    }
     ctx.set_fonts(fonts);
 
     apply_style(ctx);
@@ -303,6 +329,9 @@ impl App {
         let size = [img.width() as usize, img.height() as usize];
         let logo = ctx.load_texture("logo", egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw()), egui::TextureOptions::LINEAR);
         let mut s = Settings::load();
+        // Settings > Language: REVIVED_LAUNCHER_LANG overrides it (the preview shots run in one language).
+        let lang = std::env::var("REVIVED_LAUNCHER_LANG").unwrap_or_else(|_| s.language.clone());
+        i18n::set(&lang);
         if s.larp_root.is_none() {
             s.larp_root = larp::find();
         }
@@ -401,7 +430,8 @@ impl App {
             if let Some(server) = &mut self.server {
                 self.server_lines = host::tail(&server.log, 400);
                 if let Some(code) = server.exited() {
-                    self.server_note = Some((BAD(), format!("The server stopped (exit code {code}). Its output is below.")));
+                    let code = code.to_string();
+                    self.server_note = Some((BAD(), i18n::t_args("The server stopped (exit code {code}). Its output is below.", &[("code", &code)])));
                     self.server = None;
                     self.split_server = false;
                 }
@@ -489,10 +519,13 @@ impl eframe::App for App {
 // ---------- building blocks ----------
 
 fn text(s: impl Into<String>, size: f32, color: Color32) -> RichText {
-    RichText::new(s).size(size).color(color)
+    // Every line goes through the language pack here (i18n.rs): the English original when it has no translation.
+    let s: String = s.into();
+    RichText::new(i18n::t(&s).into_owned()).size(size).color(color)
 }
 fn strong(s: impl Into<String>, size: f32, color: Color32) -> RichText {
-    RichText::new(s).size(size).color(color).family(semibold())
+    let s: String = s.into();
+    RichText::new(i18n::t(&s).into_owned()).size(size).color(color).family(semibold())
 }
 
 fn title(ui: &mut Ui, s: &str) {
@@ -553,7 +586,9 @@ fn button(ui: &mut Ui, label: &str) -> egui::Response {
 
 /// The selected/unselected pill pair (segmented choice).
 fn segment(ui: &mut Ui, on: bool, label: &str) -> egui::Response {
-    let galley_w = label.len() as f32 * 8.0 + 40.0;
+    // Measured from the drawn text, not its length: Chinese lines are three bytes a character.
+    let label = i18n::t(label);
+    let galley_w = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(15.5), INK()).size().x + 40.0;
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(galley_w.max(150.0), 40.0), Sense::click());
     let p = ui.painter();
     let (fill, stroke, color) = if on {
@@ -565,7 +600,7 @@ fn segment(ui: &mut Ui, on: bool, label: &str) -> egui::Response {
     };
     p.rect_filled(rect, CornerRadius::same(4), fill);
     p.rect_stroke(rect, CornerRadius::same(4), Stroke::new(1.0, stroke), StrokeKind::Inside);
-    p.text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(15.5), color);
+    p.text(rect.center(), Align2::CENTER_CENTER, &label, FontId::proportional(15.5), color);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -846,7 +881,7 @@ impl App {
             clicked = launch_button(ui, ready).clicked() && ready;
             ui.add_space(10.0);
             plain = sized_button(ui, "No mods", 120.0, can_plain, false)
-                .on_hover_text("Launch with no mods: plain larp, ReVIved not loaded, no server. Your normal save and settings.")
+                .on_hover_text(i18n::t("Launch with no mods: plain larp, ReVIved not loaded, no server. Your normal save and settings.").into_owned())
                 .clicked()
                 && can_plain;
             ui.add_space(12.0);
@@ -1085,7 +1120,7 @@ impl App {
                     srv.stop();
                 }
                 self.split_server = false;
-                self.server_note = Some((MUTED(), "Split screen's server stopped with its games.".into()));
+                self.server_note = Some((MUTED(), i18n::t("Split screen's server stopped with its games.").into_owned()));
             }
             if let Some(dir) = dir {
                 if let Some(mut m) = sessions::read_meta(&dir) {
@@ -1179,7 +1214,7 @@ impl App {
                             ui.label(text(n, 13.0, FAINT()));
                         }
                         if let Some(d) = &sess.dir {
-                            if button(ui, "Open the session's folder").on_hover_text("Its logs, to send to the agents").clicked() {
+                            if button(ui, "Open the session's folder").on_hover_text(i18n::t("Its logs, to send to the agents").into_owned()).clicked() {
                                 open_folder(d);
                             }
                         }
@@ -1336,18 +1371,18 @@ impl App {
                                 }
                             }
                             _ => {
-                                if button(ui, "Rename").on_hover_text("Change this slot's name").clicked() {
+                                if button(ui, "Rename").on_hover_text(i18n::t("Change this slot's name").into_owned()).clicked() {
                                     self.renaming = Some((x.dir.clone(), x.name.clone()));
                                 }
                             }
                         }
-                        if button(ui, "Export…").on_hover_text("Save this slot as a .zip to send a friend").clicked() {
+                        if button(ui, "Export…").on_hover_text(i18n::t("Save this slot as a .zip to send a friend").into_owned()).clicked() {
                             self.export(&x.user(), &x.name.clone());
                         }
-                        if !next && button(ui, "Next launch").on_hover_text("Start from this slot when you press LAUNCH").clicked() {
+                        if !next && button(ui, "Next launch").on_hover_text(i18n::t("Start from this slot when you press LAUNCH").into_owned()).clicked() {
                             self.s.save = Some(x.dir.clone());
                         }
-                        if button(ui, "Load now").on_hover_text("Put it in larp now (your current save is backed up first)").clicked() {
+                        if button(ui, "Load now").on_hover_text(i18n::t("Put it in larp now (your current save is backed up first)").into_owned()).clicked() {
                             let dir = x.dir.clone();
                             let name = x.name.clone();
                             self.act(|app, root| {
@@ -1386,10 +1421,10 @@ impl App {
                                 saves::delete_stored(&saves::backups_dir(&root), &dir).map(|_| app.save_notes.push((MUTED(), "Backup deleted.".into())))
                             });
                         }
-                        if button(ui, "Export…").on_hover_text("Save this backup as a .zip to send a friend").clicked() {
+                        if button(ui, "Export…").on_hover_text(i18n::t("Save this backup as a .zip to send a friend").into_owned()).clicked() {
                             self.export(&b.user(), &format!("backup {}", b.name));
                         }
-                        if button(ui, "Restore").on_hover_text("Put this backup in larp (your current save is backed up first)").clicked() {
+                        if button(ui, "Restore").on_hover_text(i18n::t("Put this backup in larp (your current save is backed up first)").into_owned()).clicked() {
                             let dir = b.dir.clone();
                             let when = backup_time(&b.name);
                             self.act(|app, root| {
@@ -1508,7 +1543,7 @@ impl App {
     fn delete_button(&mut self, ui: &mut Ui, dir: &Path) -> bool {
         let armed = self.confirm.as_deref() == Some(dir);
         let label = if armed { text("Really delete?", 14.5, BAD()) } else { text("Delete", 14.5, SILVER()) };
-        if ui.add(egui::Button::new(label).min_size(egui::vec2(0.0, 34.0))).on_hover_text("Deletes it for good (asks once more)").clicked() {
+        if ui.add(egui::Button::new(label).min_size(egui::vec2(0.0, 34.0))).on_hover_text(i18n::t("Deletes it for good (asks once more)").into_owned()).clicked() {
             if armed {
                 return true;
             }
@@ -1852,7 +1887,7 @@ fn sized_button_h(ui: &mut Ui, label: &str, width: f32, height: f32, enabled: bo
     p.rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0, if primary { ACCENT() } else { EDGE() }), StrokeKind::Inside);
     let color = if enabled { Color32::WHITE } else { FAINT() };
     let size = if height < 50.0 { 15.0 } else if width < 180.0 { 16.0 } else { 19.0 };
-    p.text(rect.center(), Align2::CENTER_CENTER, label, FontId::new(size, bold()), color);
+    p.text(rect.center(), Align2::CENTER_CENTER, i18n::t(label), FontId::new(size, bold()), color);
     if enabled {
         resp.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {

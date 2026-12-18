@@ -7,6 +7,7 @@
 
 pub mod config;
 pub mod host;
+pub mod i18n;
 pub mod join;
 pub mod larp;
 pub mod saves;
