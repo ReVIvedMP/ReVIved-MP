@@ -9,6 +9,7 @@ pub mod config;
 pub mod host;
 pub mod join;
 pub mod larp;
+pub mod mods;
 pub mod saves;
 pub mod servers;
 pub mod sessions;

@@ -1356,7 +1356,7 @@ impl App {
             }
         } else if sized_button(ui, "START SERVER", ui.available_width(), problems.is_empty(), true).clicked() && problems.is_empty() {
             if let Some(exe) = self.server_exe.clone() {
-                match host::Server::start(&exe, &self.s.hosting) {
+                match host::Server::start(&exe, &self.s.hosting, &self.s.name) {
                     Ok(s) => {
                         self.server_bind = self.s.hosting.bind.clone();
                         self.split_server = false;

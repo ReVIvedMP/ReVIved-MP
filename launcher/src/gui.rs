@@ -5,7 +5,7 @@ use eframe::egui::{
     self, text::LayoutJob, Align, Align2, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Layout, Margin, RichText, Sense, Stroke,
     StrokeKind, TextFormat, TextureHandle, Ui,
 };
-use revived_launcher::{config, config::Settings, host, join, larp, larp::Console, saves, sessions, split};
+use revived_launcher::{config, config::Settings, host, join, larp, mods, larp::Console, saves, sessions, split};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -245,6 +245,11 @@ struct App {
     has_icons: bool,
     release: PathBuf,
     larp: larp::LarpCheck,
+    /// The VODKA runner's optional mods (the radio), checked beside the runner root.
+    mods: mods::ModsCheck,
+    /// A running Mods-page install thread's result channel.
+    mod_job: Option<std::sync::mpsc::Receiver<Result<Vec<String>, String>>>,
+    mods_notes: Vec<(egui::Color32, String)>,
     dll: Option<PathBuf>,
     presets: Option<PathBuf>,
     server_exe: Option<PathBuf>,
@@ -331,6 +336,9 @@ impl App {
             server_exe: Some(release.join("server").join("revived-server.exe")).filter(|p| p.is_file()),
             release,
             larp: larp::LarpCheck::default(),
+            mods: mods::ModsCheck::default(),
+            mod_job: None,
+            mods_notes: Vec::new(),
             password: String::new(),
             entries: Vec::new(),
             current: Vec::new(),
@@ -397,6 +405,7 @@ impl App {
         if self.last.elapsed() >= Duration::from_millis(1500) {
             self.last = Instant::now();
             self.larp = self.s.larp_root.as_deref().map(larp::check).unwrap_or_default();
+            self.mods = mods::check(self.s.larp_root.as_deref().unwrap_or_else(|| Path::new("")));
             self.refresh_saves();
             if let Some(server) = &mut self.server {
                 self.server_lines = host::tail(&server.log, 400);
@@ -991,7 +1000,7 @@ impl App {
             };
             let mut hs = self.s.hosting.clone();
             hs.bind = "127.0.0.1".into();
-            match host::Server::start(&exe, &hs) {
+            match host::Server::start(&exe, &hs, &req.name) {
                 Ok(srv) => {
                     self.server_lines.clear();
                     self.server = Some(srv);
@@ -1050,6 +1059,23 @@ impl App {
 
     /// About once a second while something runs: split screen's steps, and the end of a session.
     fn poll_live(&mut self) {
+        // A finished Mods-page install thread reports here; its notes go to the Larp page log.
+        let mod_result = self.mod_job.as_ref().and_then(|rx| rx.try_recv().ok());
+        if let Some(res) = mod_result {
+            self.mod_job = None;
+            match res {
+                Ok(lines) => {
+                    for n in lines {
+                        self.mods_notes.push((GOOD(), n));
+                    }
+                    self.mods_notes.push((GOOD(), "The radio is ready: pick Custom on the radio wheel in game.".into()));
+                }
+                Err(e) => self.mods_notes.push((BAD(), format!("The radio install failed: {e}"))),
+            }
+            if let Some(root) = self.s.larp_root.as_deref() {
+                self.mods = mods::check(root);
+            }
+        }
         let mut ended: Option<Option<PathBuf>> = None;
         match &mut self.live {
             Some(Live::Join { dir, seen, since }) => {
@@ -1551,7 +1577,7 @@ impl App {
             14.5,
             MUTED(),
         ));
-        section(ui, "Larp folder", "The folder with series-s.cmd and bin\\larp.exe.");
+        section(ui, "Larp folder (or Vodka)", "Larp: the folder with series-s.cmd and bin\\larp.exe. Vodka: the folder with vodka.exe.");
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 let mut shown = self.s.larp_root.as_deref().map(path_text).unwrap_or_default();
@@ -1583,14 +1609,23 @@ impl App {
             ui.add_space(8.0);
             let c = &self.larp;
             let ok = |b| if b { GOOD() } else { BAD() };
-            let exe = if c.has_exe { format!("bin\\larp.exe  ({:.1} MB)", c.exe_size as f64 / 1_048_576.0) } else { "bin\\larp.exe missing".into() };
-            status_line(ui, ok(c.has_exe), &exe);
-            status_line(ui, ok(c.has_series_s), if c.has_series_s { "series-s.cmd" } else { "series-s.cmd missing" });
-            status_line(
-                ui,
-                if c.has_series_x { GOOD() } else { WARN() },
-                if c.has_series_x { "series-x.cmd" } else { "series-x.cmd missing (Series X won't start)" },
-            );
+            if c.runner == larp::Runner::Vodka {
+                let exe = if c.has_vodka { format!("vodka.exe  ({:.1} MB)", c.exe_size as f64 / 1_048_576.0) } else { "vodka.exe missing".into() };
+                status_line(ui, ok(c.has_vodka), &exe);
+                match c.vodka.as_ref() {
+                    Some(v) => status_line(ui, GOOD(), &format!("VODKA launcher settings: game {}, console {}", v.game_dir.display(), v.console)),
+                    None => status_line(ui, BAD(), "VODKA launcher settings missing (start vodka-launcher once)"),
+                }
+            } else {
+                let exe = if c.has_exe { format!("bin\\larp.exe  ({:.1} MB)", c.exe_size as f64 / 1_048_576.0) } else { "bin\\larp.exe missing".into() };
+                status_line(ui, ok(c.has_exe), &exe);
+                status_line(ui, ok(c.has_series_s), if c.has_series_s { "series-s.cmd" } else { "series-s.cmd missing" });
+                status_line(
+                    ui,
+                    if c.has_series_x { GOOD() } else { WARN() },
+                    if c.has_series_x { "series-x.cmd" } else { "series-x.cmd missing (Series X won't start)" },
+                );
+            }
         });
         section(
             ui,
@@ -1625,6 +1660,44 @@ impl App {
                     if self.larp.game_ok { GOOD() } else { BAD() },
                     if self.larp.game_ok { "game_scarlett_master.exe found" } else { "game_scarlett_master.exe not in that folder" },
                 );
+            }
+        });
+        // Mods: the in-game radio, installed and kept current from its own releases. VISE's menu
+        // and extra plugins are intentionally left out, so only the radio and its song bar appear.
+        section(ui, "Mods (the in-game radio)", "Installs letilav0's VISE (the core the radio runs on) and kunaiss's Custom Radio, from their own releases. The VISE menu and its other plugins stay off — only the radio and its song bar are added, and your music, settings and indexes are kept.");
+        card(ui, |ui| {
+            let installed = self.mods.radio_installed && self.mods.vise_core;
+            status_line(
+                ui,
+                if installed { GOOD() } else if self.mods.radio_installed || self.mods.vise_core { WARN() } else { FAINT() },
+                if installed { "Custom Radio installed (radio + VISE core)" } else if self.mods.radio_installed { "The radio's dll is there, but the VISE core is missing" } else { "Custom Radio not installed yet" },
+            );
+            if self.mods.menu_present {
+                status_line(ui, WARN(), "vise-menu.asi is installed — the VISE menu would show in game (installing moves it to plugins-off)");
+            }
+            let busy = self.mod_job.is_some();
+            let label = if busy { "Downloading…" } else { "Download repo" };
+            if ui.add_enabled(!busy, egui::Button::new(text(label, 14.5, INK()))).clicked() {
+                if let Some(root) = self.s.larp_root.clone() {
+                    if larp::is_running() {
+                        self.mods_notes.push((WARN(), "The game is running: close it first (the dlls are loaded).".into()));
+                    } else {
+                        self.mods_notes.clear();
+                        self.mods_notes.push((MUTED(), "Downloading from the repos…".into()));
+                        // Straight from the repos: what is already installed in place is kept
+                        // (nothing existing is overwritten), the downloads only fill the gaps.
+                        let (tx, rx) = std::sync::mpsc::channel();
+                        self.mod_job = Some(rx);
+                        std::thread::spawn(move || {
+                            let _ = tx.send(mods::install_latest(&root, None).map(|(_tags, lines)| lines));
+                        });
+                    }
+                } else {
+                    self.mods_notes.push((WARN(), "Choose your Larp folder (or Vodka folder) first (Larp page).".into()));
+                }
+            }
+            for (c, n) in &self.mods_notes {
+                status_line(ui, *c, n);
             }
         });
         section(ui, "ReVIved files", "From the unzipped ReVIved release the launcher came in.");

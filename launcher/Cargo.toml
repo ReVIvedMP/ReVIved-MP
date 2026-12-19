@@ -1,6 +1,6 @@
 [package]
 name = "revived-launcher"
-version = "3.0.1"        # the launcher's own version (separate from the mod's 0.<m>.<n>)
+version = "3.1.6"        # the launcher's own version; 3.1.6 = hosting from the launcher grants the host role: the server config gains host = "<player name>", so "Join my server" joins as host (F8 > World, /time, /weather); 3.1.5 = the vodka launch carries the VODKA launcher's visual settings over: VSync, Allow Tearing off, async compute off, the weather fix, the card budget and XeSS (path and frame generation from the title's saved settings)
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false

@@ -68,10 +68,13 @@ fn quoted(s: &str) -> String {
     out
 }
 
-/// What the server reads (`server/revived-server.example.toml` documents every key).
-pub fn server_toml(s: &HostSettings) -> String {
+/// What the server reads (`server/revived-server.example.toml` documents every key). `host_name` is
+/// the launcher's player name: the server grants the host role to the player who joins with that
+/// name, so "Join my server" joins as host — which brings F8 > World and the /time and /weather
+/// chat commands with it.
+pub fn server_toml(s: &HostSettings, host_name: &str) -> String {
     format!(
-        "# Written by the ReVIved Launcher {}\nport = {}\nbind = {}\npassword = {}\nmax_players = {}\nmotd = {}\nambient = {}\nname = {}\ndescription = {}\ntags = {}\nlobby = {}\npvp = {}\n",
+        "# Written by the ReVIved Launcher {}\nport = {}\nbind = {}\npassword = {}\nmax_players = {}\nmotd = {}\nambient = {}\nname = {}\ndescription = {}\ntags = {}\nlobby = {}\npvp = {}\n{}",
         crate::VERSION,
         s.port,
         quoted(s.bind.trim()),
@@ -84,7 +87,25 @@ pub fn server_toml(s: &HostSettings) -> String {
         quoted(&tags(&s.tags).join(", ")),
         quoted(if ["local", "private", "public"].contains(&s.lobby.as_str()) { &s.lobby } else { "local" }),
         quoted(if ["off", "opt-in", "on", "teams"].contains(&s.pvp.as_str()) { &s.pvp } else { "on" }),
+        host_line(host_name),
     )
+}
+
+/// The host-role line for the server's config: the player name cleaned and cut to the game's hello
+/// length (24 characters), so what the server reads matches what the client sends when it joins.
+/// No line at all when the launcher has no player name.
+fn host_line(host_name: &str) -> String {
+    let name: String = host_name
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(revived_proto::MAX_NAME)
+        .collect();
+    if name.is_empty() {
+        String::new()
+    } else {
+        format!("host = {}\n", quoted(&name))
+    }
 }
 
 /// The host's tags as the server keeps them: up to 5, 20 characters each, made up by the host.
@@ -175,10 +196,11 @@ pub struct Server {
 
 impl Server {
     /// Writes the config beside the exe and starts it, its output going to a new log there.
-    pub fn start(exe: &Path, s: &HostSettings) -> io::Result<Server> {
+    /// `host_name` is the launcher's player name, written into the config as the host role.
+    pub fn start(exe: &Path, s: &HostSettings, host_name: &str) -> io::Result<Server> {
         let dir = exe.parent().ok_or_else(|| io::Error::other("no folder"))?;
         let config = dir.join("revived-server.toml");
-        std::fs::write(&config, server_toml(s))?;
+        std::fs::write(&config, server_toml(s, host_name))?;
         let log = dir.join(format!("server-{}.log", crate::join::stamp()));
         let out = std::fs::File::create(&log)?;
         let err = out.try_clone()?;
@@ -225,7 +247,7 @@ mod tests {
     #[test]
     fn config_matches_host_server_ps1() {
         let s = HostSettings { bind: "26.5.6.7".into(), password: "a\"b\\c".into(), world_sync: false, ..Default::default() };
-        let t = server_toml(&s);
+        let t = server_toml(&s, "Quincyvhs");
         let v: toml::Value = toml::from_str(&t).unwrap();
         assert_eq!(v["port"].as_integer(), Some(7777));
         assert_eq!(v["bind"].as_str(), Some("26.5.6.7"));
@@ -235,10 +257,21 @@ mod tests {
         assert_eq!(v["motd"].as_str(), Some("ReVIved session"));
         assert_eq!(v["lobby"].as_str(), Some("local"));
         assert_eq!(v["pvp"].as_str(), Some("on"));
+        assert_eq!(v["host"].as_str(), Some("Quincyvhs"), "the host role rides on the launcher's player name");
         let s = HostSettings { tags: "a, ,b,c,d,e,f".into(), lobby: "weird".into(), ..Default::default() };
-        let v: toml::Value = toml::from_str(&server_toml(&s)).unwrap();
+        let v: toml::Value = toml::from_str(&server_toml(&s, "")).unwrap();
         assert_eq!(v["tags"].as_str(), Some("a, b, c, d, e"));
         assert_eq!(v["lobby"].as_str(), Some("local"));
+        assert!(v.get("host").is_none(), "no player name means no host line");
+    }
+
+    #[test]
+    fn the_host_name_is_cut_like_the_games_hello() {
+        let s = HostSettings::default();
+        let v: toml::Value = toml::from_str(&server_toml(&s, "0123456789012345678901234567")).unwrap();
+        assert_eq!(v["host"].as_str(), Some("012345678901234567890123"), "24 characters, the game's hello length");
+        let v: toml::Value = toml::from_str(&server_toml(&s, "  padded  name \t")).unwrap();
+        assert_eq!(v["host"].as_str(), Some("padded  name"), "trimmed of the spaces around it");
     }
 
     #[test]
@@ -252,7 +285,7 @@ mod tests {
     #[test]
     fn splitscreen_is_launcher_only() {
         let s = HostSettings { splitscreen: true, split_layout: crate::split::Layout::TopBottom, ..Default::default() };
-        let t = server_toml(&s);
+        let t = server_toml(&s, "Quincyvhs");
         assert!(!t.contains("split"));
         // Saved with a preset and read back; older presets without the fields load with it off.
         let p = Preset { name: "Couch".into(), settings: s.clone() };

@@ -156,7 +156,7 @@ pub fn games(root: &Path, console: Console, env: &[(String, String)], name1: &st
         e.push(("REVIVED_LOG".into(), crate::sessions::log_path(session, n).to_string_lossy().into_owned()));
         e.push(("REVIVED_CLIENT_STATUS".into(), crate::sessions::status_path(session, n).to_string_lossy().into_owned()));
         e.extend(control.env());
-        Direct { console, data_dir: data, log_name: if n == 1 { "play.log".into() } else { format!("play-{n}.log") }, env: e }
+        Direct { console, data_dir: data, log_name: if n == 1 { "play.log".into() } else { format!("play-{n}.log") }, env: e, vodka: None }
     };
     [
         one(1, name1.trim().to_string(), s.control1, root.join("data")),
@@ -188,6 +188,11 @@ pub const SECOND_AFTER: Duration = Duration::from_secs(180);
 
 impl Running {
     pub fn start(root: &Path, session: &Path, games: [Direct; 2], layout: Layout) -> std::io::Result<Running> {
+        if crate::larp::is_vodka_root(root) {
+            // Split screen copies `Larp\data` for the second game; the vodka runner's data lives in
+            // the VODKA launcher's own folder, so its games would share one data folder.
+            return Err(std::io::Error::other("Split screen runs on larp only at the moment."));
+        }
         let [g1, g2] = games;
         copy_data(root)?;
         let game1 = crate::larp::start_direct(root, &g1)?;

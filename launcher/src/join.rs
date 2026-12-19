@@ -7,7 +7,7 @@
 //! 3. larp starts through its own `series-s.cmd` / `series-x.cmd` with the `REVIVED_*` settings in the
 //!    environment (larp's `bin\launch.ps1` clears inherited `LARP_*` settings only).
 
-use crate::larp::{self, Console};
+use crate::larp::{self, Console, Runner};
 use crate::saves;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -154,7 +154,11 @@ pub struct Plan {
     pub dll: PathBuf,
     pub save: Option<PathBuf>,
     pub env: Vec<(String, String)>,
+    pub runner: Runner,
+    /// larp: `series-s.cmd`/`series-x.cmd` beside the root. vodka: `vodka.exe` beside the root.
     pub script: PathBuf,
+    /// The vodka launch (runner settings and `LARP_*` switches); `launch` runs it directly.
+    pub direct: Option<larp::Direct>,
     pub steps: Vec<String>,
 }
 
@@ -164,13 +168,21 @@ pub fn plan(req: &JoinRequest) -> Result<(Plan, Vec<Problem>), Vec<Problem>> {
     let mut block = |t: String| problems.push(Problem { text: t, blocks: true });
     let check = larp::check(&req.larp_root);
     if req.larp_root.as_os_str().is_empty() {
-        block("Choose your Larp folder (the one with series-s.cmd and bin\\larp.exe) on the Larp page.".into());
+        block("Choose your Larp folder (the one with series-s.cmd and bin\\larp.exe) or your Vodka folder (the one with vodka.exe) on the Larp page.".into());
     } else if !check.is_larp() {
-        block(format!("{} is not a Larp folder: it needs bin\\larp.exe and series-s.cmd.", req.larp_root.display()));
-    } else if !req.larp_root.join(req.console.script()).is_file() {
+        if check.runner == Runner::Vodka {
+            block(format!("{} has vodka.exe, but the VODKA launcher has not run on this PC yet (no launcher-config.json). Start vodka-launcher once so it writes its Game & Paths settings.", req.larp_root.display()));
+        } else {
+            block(format!("{} is not a Larp folder: it needs bin\\larp.exe and series-s.cmd (or a Vodka folder with vodka.exe).", req.larp_root.display()));
+        }
+    } else if check.runner == Runner::Larp && !req.larp_root.join(req.console.script()).is_file() {
         block(format!("This Larp folder has no {}.", req.console.script()));
     } else if !check.game_ok {
-        block("Larp doesn't know where your game is yet: choose your game folder on the Larp page.".into());
+        if check.runner == Runner::Vodka {
+            block("The VODKA launcher's game folder has no game_scarlett_master.exe yet: choose your game folder on the Larp page (it updates the VODKA launcher's settings).".into());
+        } else {
+            block("Larp doesn't know where your game is yet: choose your game folder on the Larp page.".into());
+        }
     }
     if let Err(e) = check_name(&req.name) {
         block(e);
@@ -206,7 +218,7 @@ pub fn plan(req: &JoinRequest) -> Result<(Plan, Vec<Problem>), Vec<Problem>> {
         }
         _ => None,
     };
-    if req.console == Console::SeriesX {
+    if check.runner == Runner::Larp && req.console == Console::SeriesX {
         warnings.push(Problem { text: "ReVIved is tested on Series S; Series X should work but is heavier.".into(), blocks: false });
     }
     if problems.iter().any(|p| p.blocks) {
@@ -215,27 +227,47 @@ pub fn plan(req: &JoinRequest) -> Result<(Plan, Vec<Problem>), Vec<Problem>> {
     let (host, port) = addr.unwrap();
     let dll = dll.unwrap();
     let dll_name = dll.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let mut steps = vec![format!("Put {dll_name} in Larp\\mods (older ReVIved DLLs go to mods-off)")];
+    let env = env.unwrap_or_default();
+    let mut steps = vec![format!("Put {dll_name} in the mods folder (older ReVIved DLLs go to mods-off)")];
     match &req.save {
         Some(s) => steps.push(format!(
-            "Start from the save \"{}\" (larp's current save is backed up first)",
+            "Start from the save \"{}\" (the current save is backed up first)",
             s.file_name().unwrap_or_default().to_string_lossy()
         )),
-        None => steps.push("Keep the save larp has now".into()),
+        None => steps.push("Keep the save the game has now".into()),
     }
-    steps.push(format!(
-        "Start larp ({}) as \"{}\", connecting to {host}:{port}",
-        req.console.label(),
-        req.name.trim()
-    ));
+    let (runner, script, direct) = if check.runner == Runner::Vodka {
+        let vodka = check.vodka.clone().unwrap_or_default();
+        steps.push(format!(
+            "Start vodka ({}) as \"{}\", connecting to {host}:{port} — its graphics and paths come from the VODKA launcher's settings",
+            vodka.console, req.name.trim()
+        ));
+        let direct = larp::Direct {
+            console: req.console,
+            data_dir: req.larp_root.join("data"),
+            log_name: "play.log".into(),
+            env: env.clone(),
+            vodka: Some(vodka),
+        };
+        (Runner::Vodka, req.larp_root.join(larp::VODKA_EXE), Some(direct))
+    } else {
+        steps.push(format!(
+            "Start larp ({}) as \"{}\", connecting to {host}:{port}",
+            req.console.label(),
+            req.name.trim()
+        ));
+        (Runner::Larp, req.larp_root.join(req.console.script()), None)
+    };
     Ok((
         Plan {
             host,
             port,
             dll,
             save: req.save.clone(),
-            env: env.unwrap_or_default(),
-            script: req.larp_root.join(req.console.script()),
+            env,
+            runner,
+            script,
+            direct,
             steps,
         },
         warnings,
@@ -302,18 +334,25 @@ pub fn stamp() -> String {
     chrono::Local::now().format("%Y%m%d-%H%M%S").to_string()
 }
 
-/// Runs the plan: DLL, save, then larp in its own console window. Windows only.
+/// Runs the plan: DLL, save, then the game — larp in its own console window, vodka straight from
+/// `vodka.exe` with the VODKA launcher's settings. Windows only.
 pub fn launch(req: &JoinRequest, plan: &Plan, cache: &Path) -> io::Result<Vec<String>> {
     let mut notes = prepare(req, plan, cache)?;
-    start(&req.larp_root, &plan.script, &plan.env)?;
-    notes.push(format!("Started larp as \"{}\" -> {}:{}", req.name.trim(), plan.host, plan.port));
+    match plan.runner {
+        Runner::Vodka => {
+            let direct = plan.direct.as_ref().ok_or_else(|| io::Error::other("no vodka launch in the plan"))?;
+            larp::start_direct(&req.larp_root, direct)?;
+        }
+        Runner::Larp => start(&req.larp_root, &plan.script, &plan.env)?,
+    }
+    notes.push(format!("Started the game as \"{}\" -> {}:{}", req.name.trim(), plan.host, plan.port));
     Ok(notes)
 }
 
-/// Everything LAUNCH does before starting larp: the DLL into `mods\`, the chosen save into larp.
+/// Everything LAUNCH does before starting the game: the DLL into `mods\`, the chosen save into place.
 pub fn prepare(req: &JoinRequest, plan: &Plan, cache: &Path) -> io::Result<Vec<String>> {
     if larp::is_running() {
-        return Err(io::Error::other("larp is already running: close it first."));
+        return Err(io::Error::other("the game is already running: close it first."));
     }
     let mut notes = Vec::new();
     for n in install_dll(&req.larp_root, &plan.dll)? {
@@ -440,6 +479,43 @@ mod tests {
     }
 
     #[test]
+    fn plan_for_vodka_installs_into_its_mods_and_starts_vodka_exe() {
+        let t = tempfile::tempdir().unwrap();
+        // The same layout larp::tests::vodka_root builds (the two test modules share the config
+        // path override for isolation from %APPDATA%).
+        let root = {
+            let r = t.path().join("Vodka");
+            std::fs::create_dir_all(&r).unwrap();
+            std::fs::write(r.join("vodka.exe"), b"MZ").unwrap();
+            let game = t.path().join("game").join("GTA 6");
+            std::fs::create_dir_all(&game).unwrap();
+            std::fs::write(game.join(larp::GAME_EXE), b"MZ").unwrap();
+            let config = t.path().join("launcher-config.json");
+            std::fs::write(&config, larp::tests::vodka_shared_config(&game)).unwrap();
+            *larp::tests::take_config_override().lock().unwrap() = Some(config);
+            r
+        };
+        let dll = t.path().join("revived-0.0.91-lan.dll");
+        std::fs::write(&dll, b"dll").unwrap();
+        let req = JoinRequest {
+            larp_root: root.clone(),
+            name: "Quincyvhs".into(),
+            host: "lr-posed.tun.ply.gg:60652".into(),
+            port: 7777,
+            dll: Some(dll),
+            ..Default::default()
+        };
+        let (p, _warn) = plan(&req).unwrap();
+        assert_eq!(p.runner, larp::Runner::Vodka);
+        assert_eq!(p.script, root.join("vodka.exe"));
+        let direct = p.direct.expect("the vodka launch rides in the plan");
+        let get = |k: &str| p.env.iter().find(|(e, _)| e == k).map(|(_, v)| v.clone());
+        assert_eq!(get("REVIVED_SERVER").as_deref(), Some("lr-posed.tun.ply.gg:60652"));
+        assert_eq!(get("REVIVED_NAME").as_deref(), Some("Quincyvhs"));
+        assert_eq!(direct.vodka.as_ref().map(|v| v.console.clone()), Some("series-x".into()));
+    }
+
+    #[test]
     fn installs_the_dll_and_moves_old_ones() {
         let t = tempfile::tempdir().unwrap();
         let root = larp_folder(t.path());
@@ -453,6 +529,7 @@ mod tests {
         assert_eq!(install_dll(&root, &dll).unwrap(), vec!["revived-0.0.37-lan.dll".to_string()]);
         assert_eq!(std::fs::read(mods.join("revived-0.0.65-lan.dll")).unwrap(), b"new");
         assert!(root.join("mods-off/revived-0.0.37-lan.dll").is_file());
+
         assert!(mods.join("revived-probe-0.0.3.dll").is_file() && mods.join("other-mod.asi").is_file());
         // Again: nothing to do. A different file under the same name: moved aside, then replaced.
         assert!(install_dll(&root, &dll).unwrap().is_empty());
